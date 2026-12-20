@@ -10,4 +10,9 @@ public interface ProductoRepository extends JpaRepository<Producto, Long> {
     List<Producto> findAllByOrderByIdAsc();
 
     List<Producto> findByCategoriaOrderByIdAsc(CategoriaProducto categoria);
+
+    List<Producto> findByStockOrderByIdAsc(Integer stock);
+
+    List<Producto> findByCategoriaAndStockOrderByIdAsc(CategoriaProducto categoria,
+            Integer stock);
 }

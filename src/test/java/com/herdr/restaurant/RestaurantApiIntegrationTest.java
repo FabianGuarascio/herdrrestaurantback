@@ -22,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,7 +47,13 @@ class RestaurantApiIntegrationTest {
     @Autowired
     private ProductoRepository productoRepository;
 
-    /** Deja el salon en su estado inicial: sin comandas y todas las mesas libres. */
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    /**
+     * Deja el salon en su estado inicial: sin comandas, todas las mesas libres y
+     * el stock del seed (la base de test persiste entre corridas).
+     */
     @BeforeEach
     @Transactional
     void limpiarSalon() {
@@ -54,6 +61,7 @@ class RestaurantApiIntegrationTest {
         List<Mesa> mesas = mesaRepository.findAll();
         mesas.forEach(Mesa::liberar);
         mesaRepository.saveAll(mesas);
+        StockApiIntegrationTest.restaurarStock(jdbcTemplate);
     }
 
     private Long idMesaConCapacidad(int capacidad) {

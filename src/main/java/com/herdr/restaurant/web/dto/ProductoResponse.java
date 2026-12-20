@@ -4,5 +4,6 @@ public record ProductoResponse(
         Long id,
         String nombre,
         String categoria,
-        double precio) {
+        double precio,
+        int stock) {
 }

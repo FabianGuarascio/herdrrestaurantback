@@ -3,8 +3,10 @@ package com.herdr.restaurant.web.dto;
 import com.herdr.restaurant.domain.Comanda;
 import com.herdr.restaurant.domain.ComandaItem;
 import com.herdr.restaurant.domain.Mesa;
+import com.herdr.restaurant.domain.MovimientoStock;
 import com.herdr.restaurant.domain.Producto;
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -37,7 +39,19 @@ public final class DtoMapper {
                 producto.getId(),
                 producto.getNombre(),
                 producto.getCategoria().name(),
-                monto(producto.getPrecio()));
+                monto(producto.getPrecio()),
+                producto.getStock());
+    }
+
+    public static MovimientoStockResponse toMovimientoResponse(MovimientoStock movimiento) {
+        return new MovimientoStockResponse(
+                movimiento.getId(),
+                movimiento.getProducto().getId(),
+                movimiento.getProducto().getNombre(),
+                movimiento.getTipo().name(),
+                movimiento.getCantidad(),
+                movimiento.getStockResultante(),
+                fecha(movimiento.getFecha()));
     }
 
     public static ComandaItemResponse toItemResponse(ComandaItem item) {
@@ -60,7 +74,10 @@ public final class DtoMapper {
                 comanda.getEstado().name(),
                 items,
                 monto(comanda.getTotal()),
-                DateTimeFormatter.ISO_INSTANT.format(
-                        comanda.getCreadaEn().truncatedTo(ChronoUnit.SECONDS)));
+                fecha(comanda.getCreadaEn()));
+    }
+
+    private static String fecha(Instant instante) {
+        return DateTimeFormatter.ISO_INSTANT.format(instante.truncatedTo(ChronoUnit.SECONDS));
     }
 }
