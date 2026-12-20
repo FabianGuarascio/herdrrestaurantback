@@ -150,3 +150,97 @@ El backend carga esto al arrancar si la base está vacía.
 | Milanesa con papas | COMIDA | 8500.0 |
 | Ravioles de ricota | COMIDA | 7800.0 |
 | Ensalada César | COMIDA | 6200.0 |
+
+---
+
+# v2 — Stock
+
+> Ampliación del contrato. Todo lo de arriba sigue vigente sin cambios salvo lo que se
+> indique explícitamente acá.
+
+## Cambio en `Producto` (BREAKING)
+
+`Producto` ahora incluye `stock`:
+
+```json
+{ "id": 1, "nombre": "Coca-Cola", "categoria": "BEBIDA", "precio": 1500.0, "stock": 24 }
+```
+
+- `stock`: entero >= 0. Unidades disponibles.
+- Un producto con `stock: 0` sigue apareciendo en `GET /api/productos`. **No se oculta**:
+  el front lo muestra deshabilitado. Ocultarlo confundiría al mozo que lo busca.
+
+## Modelo `MovimientoStock`
+
+```json
+{
+  "id": 7,
+  "productoId": 1,
+  "nombreProducto": "Coca-Cola",
+  "tipo": "INGRESO",
+  "cantidad": 12,
+  "stockResultante": 24,
+  "fecha": "2026-12-20T01:15:00Z"
+}
+```
+
+- `tipo`: `"INGRESO"` (reposición manual) | `"CONSUMO"` (descontado por una comanda)
+- `cantidad`: siempre positivo. El signo lo da `tipo`.
+- `stockResultante`: el stock que quedó **después** del movimiento.
+
+## Endpoints de stock
+
+| Método | Ruta | Body | Respuesta |
+|---|---|---|---|
+| `GET` | `/api/stock` | — | `200` `Producto[]` (con `stock`) |
+| `GET` | `/api/stock/{productoId}` | — | `200` `Producto` · `404` |
+| `POST` | `/api/stock/{productoId}/ingreso` | `{ "cantidad": 12 }` | `200` `Producto` · `400` · `404` |
+| `GET` | `/api/stock/{productoId}/movimientos` | — | `200` `MovimientoStock[]` · `404` |
+
+- `GET /api/stock` acepta `?categoria=BEBIDA` y `?soloSinStock=true`.
+- `ingreso`: `cantidad` debe ser entero >= 1, si no `400`.
+- `movimientos`: más recientes primero.
+
+## Descuento de stock
+
+**El stock se descuenta en el momento en que el producto entra a la comanda**, no al cerrarla.
+
+Aplica a los dos endpoints que agregan items:
+
+- `POST /api/comandas` (con sus items iniciales)
+- `POST /api/comandas/{id}/items`
+
+Reglas:
+
+1. Si la cantidad pedida supera el stock disponible → **`409`**, y **no se aplica nada**
+   de la operación (ni la comanda ni ningún item). Es todo o nada.
+2. Mensaje del `409`, exacto:
+   `"Stock insuficiente de Coca-Cola: quedan 2, pediste 5"`
+3. Cada descuento genera un `MovimientoStock` de tipo `CONSUMO`.
+4. **Cerrar una comanda NO toca el stock** — ya se descontó al agregar.
+5. **Liberar una mesa NO devuelve stock.**
+6. No hay operación de cancelar/devolver en esta versión.
+
+## Datos iniciales (seed) — stock
+
+Se agrega al seed existente. Si la base ya tiene productos, **no se pisa el stock**.
+
+| producto | stock inicial |
+|---|---|
+| Coca-Cola | 24 |
+| Agua mineral | 24 |
+| Cerveza artesanal | 12 |
+| Milanesa con papas | 10 |
+| Ravioles de ricota | 8 |
+| Ensalada César | 6 |
+
+## Alcance del frontend
+
+- **Pantalla de stock** en su propia ruta: lista de productos con su stock, separados por
+  categoría, destacando los que están en 0 y los que están bajos (`stock <= 3`).
+- **Reponer stock** desde esa pantalla: cantidad + confirmar, contra `POST .../ingreso`.
+- **En la carga de comandas**: un producto con `stock: 0` se muestra **deshabilitado**,
+  con el motivo visible en texto (no solo color ni solo el atributo `disabled`).
+- No permitir pedir una cantidad mayor al stock disponible: validar antes de salir al
+  backend, y además mostrar el `message` del `409` si el backend igual lo rechaza
+  (puede pasar: otro mozo consumió el stock mientras tanto).
